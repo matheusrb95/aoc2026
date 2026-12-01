@@ -25,3 +25,6 @@ go.work.sum
 
 # Editor/IDE
 .vscode/
+
+# aoc input txt
+input.txt
