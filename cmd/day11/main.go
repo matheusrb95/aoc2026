@@ -73,7 +73,7 @@ func part1(instructions []string) (int, error) {
 func executeInstruction(acc int, instruction string) (int, error) {
 	parts := strings.Split(instruction, " if ")
 	if len(parts) == 2 {
-		cond, err := conditionHolds(acc, parts[1])
+		cond, err := applyCondition(acc, parts[1])
 		if err != nil {
 			return 0, fmt.Errorf("")
 		}
@@ -91,20 +91,11 @@ func executeInstruction(acc int, instruction string) (int, error) {
 	return result, nil
 }
 
-// acc < X
-func conditionHolds(acc int, instruction string) (bool, error) {
-	parts := strings.Split(instruction, " ")
-
-	if len(parts) != 3 {
-		return false, fmt.Errorf("invalid instruction %q", instruction)
-	}
-
-	operator := parts[1]
-	strX := parts[2]
-
-	X, err := strconv.Atoi(strX)
+// acc < X || acc > X
+func applyCondition(acc int, instruction string) (bool, error) {
+	X, operator, err := findXAndConditionOperator(instruction)
 	if err != nil {
-		return false, fmt.Errorf("invalid X value: %q", strX)
+		return false, fmt.Errorf("find x and condition operator: %w", err)
 	}
 
 	switch operator {
@@ -117,12 +108,50 @@ func conditionHolds(acc int, instruction string) (bool, error) {
 	}
 }
 
+func findXAndConditionOperator(instruction string) (int, string, error) {
+	parts := strings.Split(instruction, " ")
+
+	if len(parts) != 3 {
+		return 0, "", fmt.Errorf("invalid instruction %q", instruction)
+	}
+
+	operator := parts[1]
+	if operator != ">" && operator != "<" {
+		return 0, "", fmt.Errorf("invalid operator: %q", operator)
+	}
+
+	strX := parts[2]
+
+	X, err := strconv.Atoi(strX)
+	if err != nil {
+		return 0, "", fmt.Errorf("invalid X value: %q", strX)
+	}
+
+	return X, operator, nil
+}
+
 // acc = X - acc || acc = acc + X
 func applyOperation(acc int, instruction string) (int, error) {
+	X, operator, err := findXAndOperator(instruction)
+	if err != nil {
+		return 0, fmt.Errorf("find x and operator: %w", err)
+	}
+
+	switch operator {
+	case "-":
+		return X - acc, nil
+	case "+":
+		return acc + X, nil
+	default:
+		return 0, fmt.Errorf("invalid operator %q", operator)
+	}
+}
+
+func findXAndOperator(instruction string) (int, string, error) {
 	parts := strings.Split(instruction, " ")
 
 	if len(parts) < 5 {
-		return 0, fmt.Errorf("invalid instruction %q", instruction)
+		return 0, "", fmt.Errorf("invalid instruction %q", instruction)
 	}
 
 	var strX string
@@ -134,20 +163,13 @@ func applyOperation(acc int, instruction string) (int, error) {
 	case "+":
 		strX = parts[4]
 	default:
-		return 0, fmt.Errorf("invalid operator %q", operator)
+		return 0, "", fmt.Errorf("invalid operator %q", operator)
 	}
 
 	X, err := strconv.Atoi(strX)
 	if err != nil {
-		return 0, fmt.Errorf("invalid X value: %q", strX)
+		return 0, "", fmt.Errorf("invalid X value: %q", strX)
 	}
 
-	switch operator {
-	case "-":
-		return X - acc, nil
-	case "+":
-		return acc + X, nil
-	default:
-		return 0, fmt.Errorf("invalid operator %q", operator)
-	}
+	return X, operator, nil
 }
