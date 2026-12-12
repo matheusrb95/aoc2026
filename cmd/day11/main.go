@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -31,6 +32,12 @@ func run() error {
 		return fmt.Errorf("part1: %w", err)
 	}
 	fmt.Printf("part 1: %d\n", id)
+
+	total, err := part2(instructions)
+	if err != nil {
+		return fmt.Errorf("part2: %w", err)
+	}
+	fmt.Printf("part2: %d\n", total)
 
 	return nil
 }
@@ -63,7 +70,7 @@ func part1(instructions []string) (int, error) {
 	for _, instruction := range instructions {
 		acc, err = executeInstruction(acc, instruction)
 		if err != nil {
-			return 0, fmt.Errorf("evaluate: %w", err)
+			return 0, fmt.Errorf("execute instruction: %w", err)
 		}
 	}
 
@@ -71,11 +78,10 @@ func part1(instructions []string) (int, error) {
 }
 
 func executeInstruction(acc int, instruction string) (int, error) {
-	parts := strings.Split(instruction, " if ")
-	if len(parts) == 2 {
-		cond, err := applyCondition(acc, parts[1])
+	if strings.Contains(instruction, " if ") {
+		cond, err := applyCondition(acc, instruction)
 		if err != nil {
-			return 0, fmt.Errorf("")
+			return 0, fmt.Errorf("apply condition: %w", err)
 		}
 
 		if !cond {
@@ -111,16 +117,16 @@ func applyCondition(acc int, instruction string) (bool, error) {
 func findXAndConditionOperator(instruction string) (int, string, error) {
 	parts := strings.Split(instruction, " ")
 
-	if len(parts) != 3 {
+	if len(parts) != 9 {
 		return 0, "", fmt.Errorf("invalid instruction %q", instruction)
 	}
 
-	operator := parts[1]
+	operator := parts[7]
 	if operator != ">" && operator != "<" {
 		return 0, "", fmt.Errorf("invalid operator: %q", operator)
 	}
 
-	strX := parts[2]
+	strX := parts[8]
 
 	X, err := strconv.Atoi(strX)
 	if err != nil {
@@ -172,4 +178,77 @@ func findXAndOperator(instruction string) (int, string, error) {
 	}
 
 	return X, operator, nil
+}
+
+func part2(instructions []string) (int, error) {
+	reversedInstructions := make([]string, len(instructions))
+	copy(reversedInstructions, instructions)
+	slices.Reverse(reversedInstructions)
+
+	var result int
+
+	var function func(int, []string) error
+	function = func(Y int, instructions []string) error {
+		for i, instruction := range instructions {
+			candidate, err := applyRevenseOperation(Y, instruction)
+			if err != nil {
+				return fmt.Errorf("apply reverse operation: %w", err)
+			}
+
+			if strings.Contains(instruction, " if ") {
+				candidateValid, err := applyCondition(candidate, instruction)
+				if err != nil {
+					return fmt.Errorf("apply candidate condition: %w", err)
+				}
+
+				yValid, err := applyCondition(Y, instruction)
+				if err != nil {
+					return fmt.Errorf("apply y condition: %w", err)
+				}
+
+				switch {
+				case !candidateValid && !yValid:
+					continue
+				case !candidateValid && yValid:
+					return nil
+				case candidateValid && yValid:
+					Y = candidate
+					continue
+				case candidateValid && !yValid:
+					if err = function(Y, instructions[i+1:]); err != nil {
+						return fmt.Errorf("recursive call: %w", err)
+					}
+				}
+			}
+
+			Y = candidate
+		}
+
+		result++
+
+		return nil
+	}
+
+	if err := function(itemNumber, reversedInstructions); err != nil {
+		return 0, fmt.Errorf("function: %w", err)
+	}
+
+	return result, nil
+}
+
+// Y = X - acc || Y = acc + X
+func applyRevenseOperation(Y int, instruction string) (int, error) {
+	X, operator, err := findXAndOperator(instruction)
+	if err != nil {
+		return 0, fmt.Errorf("find x and operator: %w", err)
+	}
+
+	switch operator {
+	case "-":
+		return X - Y, nil
+	case "+":
+		return Y - X, nil
+	default:
+		return 0, fmt.Errorf("invalid operator %q", operator)
+	}
 }
